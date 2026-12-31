@@ -91,7 +91,7 @@ erDiagram
 
     candidate_profiles {
         string id PK
-        string resume_id FK UK
+        string resume_id FK, UK
         string user_id FK
         json skills_json
         json experience_json
