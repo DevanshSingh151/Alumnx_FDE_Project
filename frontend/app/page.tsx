@@ -14,6 +14,7 @@ import {
   Sparkles,
   BookOpen,
 } from "lucide-react";
+import { ChatMessageContent } from "@/components/ChatMessageContent";
 import { JobCard } from "@/components/JobCard";
 import {
   fetchConversationDetail,
@@ -392,7 +393,7 @@ export default function ChatPage() {
                         : "rounded-tl-sm border border-slate-200 bg-white text-slate-800"
                     }`}
                   >
-                    <p className="whitespace-pre-wrap">{msg.content}</p>
+                    <ChatMessageContent content={msg.content} isUser={isUser} />
 
                     {!isUser && msg.citations && msg.citations.length > 0 && (
                       <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-slate-100 pt-2">

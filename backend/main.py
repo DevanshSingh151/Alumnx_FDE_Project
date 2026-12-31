@@ -61,9 +61,15 @@ def create_app() -> FastAPI:
             getattr(request.state, "request_id", "unknown"),
             redact_secrets(str(exc)),
         )
+        headers: dict[str, str] = {}
+        origin = request.headers.get("origin")
+        if origin and origin in settings.cors_origins:
+            headers["Access-Control-Allow-Origin"] = origin
+            headers["Access-Control-Allow-Credentials"] = "true"
         return JSONResponse(
             status_code=500,
             content={"detail": "Internal server error."},
+            headers=headers,
         )
 
     @app.get(f"{settings.api_prefix}/health", tags=["system"])
