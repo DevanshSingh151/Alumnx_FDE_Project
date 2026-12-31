@@ -71,7 +71,33 @@ Alumnx_Project/
    - `ALUMNX_MCP_URL` (backend only)
    - `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_KEY`
    - `ADMIN_API_KEY`, `SESSION_SECRET_KEY`
-3. *Full local run, ingestion, testing, and deployment instructions will be updated as each milestone is completed.*
+3. *Full local run, ingestion, testing, and deployment instructions:*
+
+### Run Locally (Backend + Frontend)
+```powershell
+# 1. Start FastAPI Backend (http://127.0.0.1:8000)
+.\.venv\Scripts\python.exe -m uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000
+
+# 2. Start Next.js Frontend (http://localhost:3000)
+cd frontend; npm run dev
+```
+
+### Offline Verification (Zero Gemini API Spend)
+```powershell
+# Unit & integration tests (43 tests)
+$env:PYTHONPATH="backend"; .\.venv\Scripts\python.exe -m pytest backend/tests -v
+
+# Deterministic offline evaluation harness
+.\.venv\Scripts\python.exe backend/evals/run_offline_evals.py
+
+# KB ingestion dry-run cost estimate
+.\.venv\Scripts\python.exe scripts/ingest_kb.py --dry-run
+```
+
+### Deployment
+- **Backend (Render):** configured in [render.yaml](./render.yaml) (set secret env vars in Render dashboard).
+- **Frontend (Vercel):** configured in [frontend/vercel.json](./frontend/vercel.json) (set `NEXT_PUBLIC_API_BASE_URL`).
+- **Database (Supabase PostgreSQL):** apply [backend/migrations/001_initial_schema.sql](./backend/migrations/001_initial_schema.sql).
 
 ---
 
