@@ -8,6 +8,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.api.routes import router as api_router
 from app.core.config import Settings, get_settings
 from app.core.security import configure_logging, redact_secrets, require_admin
 
@@ -77,6 +78,8 @@ def create_app() -> FastAPI:
             "gemini_configured": bool(cfg.gemini_fde_talent_hunt_key.strip()),
             "mcp_configured": bool(cfg.alumnx_mcp_url.strip()),
         }
+
+    app.include_router(api_router, prefix=settings.api_prefix)
 
     @app.get(
         f"{settings.api_prefix}/admin/ping",
