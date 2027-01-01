@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import time
 from dataclasses import dataclass
 from typing import Any, Generator
@@ -19,6 +20,7 @@ from app.core.security import require_admin
 from app.graphs.orchestrator import build_orchestrator_graph
 from app.models import Base
 from app.models.entities import Conversation, Message
+from app.rag.ingestion import fetch_google_doc_text, ingest_text
 from app.rag.retriever import KnowledgeBaseRetriever
 from app.rag.vector_store import ChromaVectorStore
 from app.repositories import app_repo
@@ -37,6 +39,7 @@ from app.tools.resume_parser import (
     parse_resume_bytes,
 )
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 _rate_limiter = SlidingWindowAPIRateLimiter(max_requests=40, window_seconds=60)
 
@@ -72,6 +75,45 @@ def get_db(settings: Settings = Depends(get_settings)) -> Generator[Session, Non
         db.close()
 
 
+def _maybe_auto_ingest_kb(
+    settings: Settings,
+    vector_store: ChromaVectorStore,
+    gemini_client: GeminiGatewayClient,
+    *,
+    fetch_fn=fetch_google_doc_text,
+    ingest_fn=ingest_text,
+) -> bool:
+    """Opt-in cold-start KB ingestion for ephemeral disks (e.g. Render free tier)."""
+    if not settings.rag_auto_ingest_on_empty:
+        return False
+    if vector_store.count() > 0:
+        return False
+    doc_url = settings.alumnx_kb_doc_url.strip()
+    if not doc_url:
+        return False
+    try:
+        raw_text = fetch_fn(doc_url)
+        report = ingest_fn(
+            raw_text,
+            document_name="alumnx_official_kb",
+            source="official_alumnx_kb",
+            embedding_model=settings.gemini_embedding_model,
+            replace_document=True,
+            dry_run=False,
+            vector_store=vector_store,
+            embedding_client=gemini_client,
+        )
+        logger.info(
+            "Auto-ingested Alumnx KB into empty ChromaDB: chunks=%d est_cost_usd=%.6f",
+            report.upserted_count,
+            report.estimated_cost_usd,
+        )
+        return report.upserted_count > 0
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Auto-ingest skipped after error: %s", type(exc).__name__)
+        return False
+
+
 def get_services(settings: Settings = Depends(get_settings)) -> AppServices:
     global _cached_services
     if _cached_services is not None:
@@ -90,6 +132,7 @@ def get_services(settings: Settings = Depends(get_settings)) -> AppServices:
                 collection_name=settings.chroma_collection_name,
                 embedding_model=settings.gemini_embedding_model,
             )
+            _maybe_auto_ingest_kb(settings, vs, gemini)
             retriever = KnowledgeBaseRetriever(
                 vector_store=vs,
                 embedding_client=gemini,

@@ -312,3 +312,42 @@ def test_end_to_end_chat_resume_jobs_feedback_and_admin_analytics(test_client: T
     assert summary["ai_sentiment"]["counts"]["negative"] == 1
     assert summary["totals"]["total_cost_usd"] > 0
     assert len(summary["usage_by_stage"]) >= 2
+
+
+def test_auto_ingest_only_runs_when_enabled_and_store_empty():
+    from app.api.routes import _maybe_auto_ingest_kb
+
+    class FakeStore:
+        def __init__(self, n: int) -> None:
+            self._n = n
+
+        def count(self) -> int:
+            return self._n
+
+    called: list[str] = []
+
+    def fake_fetch(url: str) -> str:
+        called.append(url)
+        return "# Overview\nAlumnx AI Labs"
+
+    def fake_ingest(*args, **kwargs):
+        return SimpleNamespace(upserted_count=1, estimated_cost_usd=0.0001)
+
+    cfg_off = Settings(
+        app_env="test",
+        rag_auto_ingest_on_empty=False,
+        alumnx_kb_doc_url="https://docs.google.com/document/d/abc123/edit",
+    )
+    assert _maybe_auto_ingest_kb(cfg_off, FakeStore(0), FakeGemini(), fetch_fn=fake_fetch, ingest_fn=fake_ingest) is False
+    assert called == []
+
+    cfg_on = Settings(
+        app_env="test",
+        rag_auto_ingest_on_empty=True,
+        alumnx_kb_doc_url="https://docs.google.com/document/d/abc123/edit",
+    )
+    assert _maybe_auto_ingest_kb(cfg_on, FakeStore(5), FakeGemini(), fetch_fn=fake_fetch, ingest_fn=fake_ingest) is False
+    assert called == []
+
+    assert _maybe_auto_ingest_kb(cfg_on, FakeStore(0), FakeGemini(), fetch_fn=fake_fetch, ingest_fn=fake_ingest) is True
+    assert len(called) == 1
