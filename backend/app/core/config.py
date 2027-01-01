@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     chroma_collection_name: str = "alumnx_kb_v1"
     rag_top_k: int = Field(default=5, ge=1, le=20)
     rag_relevance_threshold: float = Field(default=0.35, ge=0.0, le=1.0)
+    rag_auto_ingest_on_empty: bool = False
 
     # Alumnx MCP (backend ONLY)
     alumnx_mcp_url: str = Field(default="", repr=False)
